@@ -1,0 +1,19 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - errorlint  # checks for common error wrapping issues
+    - gocritic   # opinionated but useful checks
+    - misspell   # catches common misspellings
+    - nilerr     # catches returning nil after checking a non-nil error
+    - revive     # extensible linter, replacement for golint
+
+formatters:
+  enable:
+    - gofmt      # checks code formatting per gofmt
+    - goimports  # checks import grouping and ordering
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/ridekbots/ridek-go
