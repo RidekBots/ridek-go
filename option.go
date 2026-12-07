@@ -2,6 +2,7 @@ package ridek
 
 import (
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -29,10 +30,9 @@ func WithTimeout(timeout time.Duration) Option {
 	}
 }
 
-// WithMaxRetries sets how many times a call that may be retried is tried
-// again; zero turns retries off. Default: 2.
-func WithMaxRetries(maxRetries int) Option {
+// WithSSXBaseURL calls SSX at baseURL instead of ssx.DefaultBaseURL.
+func WithSSXBaseURL(baseURL string) Option {
 	return func(c *Client) {
-		c.maxRetries = max(maxRetries, 0)
+		c.baseURLs.ssx = strings.TrimRight(baseURL, "/")
 	}
 }

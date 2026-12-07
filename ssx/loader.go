@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/ridekbots/ridek-go"
+	"github.com/ridekbots/ridek-go/internal/transport"
 )
 
 // LoaderResult is what a loader names, whether sessions on it start at
@@ -12,13 +12,13 @@ import (
 type LoaderResult struct {
 	Loader
 
-	Meta ridek.Meta
+	Meta transport.Meta
 }
 
 // InspectLoader tells whether sessions on a loader start at once, without
 // starting one. It is free, and retried.
 func (c *Client) InspectLoader(ctx context.Context, request InspectLoader) (*LoaderResult, error) {
-	call := ridek.Call{
+	call := transport.Call{
 		Method:      http.MethodPost,
 		Path:        "/v1/loaders",
 		Body:        request,
@@ -27,7 +27,7 @@ func (c *Client) InspectLoader(ctx context.Context, request InspectLoader) (*Loa
 
 	var loader Loader
 
-	meta, err := c.do(ctx, call, &loader)
+	meta, err := c.call(ctx, call, &loader)
 	if err != nil {
 		return nil, err
 	}

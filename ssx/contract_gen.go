@@ -226,9 +226,9 @@ type Device struct {
 	GuestLocation string `json:"guestLocation,omitempty"`
 }
 
-// GetDevice asks which device a session with these choices runs on,
-// before it starts.
-type GetDevice struct {
+// DeviceChoices ask which device a session with these choices runs on,
+// before it starts; leave every choice out for the default device.
+type DeviceChoices struct {
 	// Seed is the device seed: the same device seed and choices always
 	// give the same device. Left out, the server draws one, and the
 	// answer's device carries it.

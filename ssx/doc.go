@@ -1,28 +1,25 @@
-// Package ssx is the client of the SSX API: it starts sessions on a page
-// and returns each request the page sends, ready to send.
+// Package ssx holds the SSX API's calls and types, which a ridek.Client
+// makes through its SSX field: get a device, load the page as it, and
+// prepare each request the page sends.
 //
-//	client := ridek.NewClient(os.Getenv("RIDEK_API_KEY"))
-//	api := ssx.New(client)
-//
-//	session, err := api.StartSession(ctx, ssx.StartSession{
-//		Loader: loader,
-//		Page: ssx.Page{
-//			URL: pageURL,
-//		},
-//		Request: &ssx.Request{
-//			Method: http.MethodPost,
-//			URL:    requestURL,
-//		},
-//	})
+//	device, err := client.SSX.Device(ctx, ssx.DeviceChoices{})
 //	if err != nil {
 //		return err
 //	}
 //
-//	ready := session.Outcome.Request.Ready
-//	time.Sleep(ready.SendAfter())
+//	// Load the page as device.Identity.
 //
-// Every call takes a context, and fails with a *ridek.Error when the API
-// answers with one: match SSX's own codes with this package's sentinels,
-// as errors.Is(err, ssx.ErrSessionNotFound), and those every API shares
-// with ridek's. contract_gen.go is generated from the API's contract.
+//	session := client.SSX.Session(device.Device, pageURL, loader)
+//	defer session.End(ctx)
+//
+//	ready, err := session.Prepare(ctx, http.MethodPost, requestURL)
+//	if err != nil {
+//		return err
+//	}
+//
+//	time.Sleep(ready.Wait)
+//
+// SSX's own error codes have this package's sentinels, as
+// errors.Is(err, ssx.ErrSessionNotFound). contract_gen.go is generated
+// from the API's contract.
 package ssx

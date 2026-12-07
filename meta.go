@@ -6,32 +6,23 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ridekbots/ridek-go/internal/transport"
 )
 
 // Meta is what an answer's headers say about the call: its request ID,
 // what it cost, and where the key stands against its limits. A number the
 // answer does not give is zero.
-type Meta struct {
-	RequestID string
-	Credits   Credits
-	RateLimit RateLimit
-}
+type Meta = transport.Meta
 
 // Credits are what a call cost and what the account has left, in credits.
-type Credits struct {
-	Remaining int64
-	Charged   int64
-}
+type Credits = transport.Credits
 
 // RateLimit is what is left of the key's tightest limit: Limit is its
 // size, the burst of a request rate or the units of a daily cap,
 // Remaining what is left of it, and Reset how long until all of it is
 // back.
-type RateLimit struct {
-	Limit     int64
-	Remaining int64
-	Reset     time.Duration
-}
+type RateLimit = transport.RateLimit
 
 // metaOf reads an answer's Meta from its headers.
 func metaOf(header http.Header) Meta {

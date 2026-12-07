@@ -10,13 +10,18 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
-	"net/url"
 	"time"
+
+	"github.com/ridekbots/ridek-go/internal/transport"
 )
 
 const (
 	// maxAnswerBytes bounds an answer's body.
 	maxAnswerBytes = 16 << 20
+
+	// maxRetries is how many times a call that may be retried is tried
+	// again.
+	maxRetries = 2
 
 	// maxRetryAfter is the longest Retry-After a retry waits; a call told
 	// to wait longer fails with its *Error.
@@ -28,23 +33,6 @@ const (
 	maxBackoff   = 8 * time.Second
 )
 
-// Call is one call to an API, as each API's package makes it with Do.
-type Call struct {
-	// BaseURL is where the API answers, and Path the call's path under it.
-	BaseURL string
-	Method  string
-	Path    string
-	Query   url.Values
-
-	// Body is encoded as the call's JSON body; nil sends none.
-	Body any
-
-	// IsRetryable reports whether the call may be tried again: only a
-	// call that changes nothing the caller could notice twice and cannot
-	// be charged for.
-	IsRetryable bool
-}
-
 // answer is one answer to a call.
 type answer struct {
 	status int
@@ -53,12 +41,10 @@ type answer struct {
 	meta   Meta
 }
 
-// Do makes the call, retrying it as its IsRetryable and the client's
-// retries allow, and decodes its answer's JSON body into result, unless
-// result is nil. It fails with an *Error when the API answers with one.
-// Meta is what the last answer's headers say, even when the call failed.
-func (c *Client) Do(ctx context.Context, call Call, result any) (Meta, error) {
-	answered, err := c.do(ctx, call)
+// do makes the call for an API's package (transport.Do). It fails with an
+// *Error when the API answers with one.
+func (c *Client) do(ctx context.Context, call transport.Call, result any) (Meta, error) {
+	answered, err := c.send(ctx, call)
 	if err != nil {
 		return answered.meta, err
 	}
@@ -74,9 +60,9 @@ func (c *Client) Do(ctx context.Context, call Call, result any) (Meta, error) {
 	return answered.meta, nil
 }
 
-// do makes the call, retrying it as its retry policy allows, and returns
-// its successful answer, or the error of the last try.
-func (c *Client) do(ctx context.Context, call Call) (answer, error) {
+// send makes the call, retrying it as its retry policy allows, and
+// returns its successful answer, or the error of the last try.
+func (c *Client) send(ctx context.Context, call transport.Call) (answer, error) {
 	body, err := encodeBody(call.Body)
 	if err != nil {
 		return answer{}, err
@@ -85,7 +71,7 @@ func (c *Client) do(ctx context.Context, call Call) (answer, error) {
 	for retry := 0; ; retry++ {
 		answered, err := c.try(ctx, call, body)
 
-		wait, shouldRetry := c.retryWait(call, retry, err)
+		wait, shouldRetry := retryWait(call, retry, err)
 		if !shouldRetry {
 			return answered, err
 		}
@@ -98,7 +84,7 @@ func (c *Client) do(ctx context.Context, call Call) (answer, error) {
 
 // try sends the call once, within the client's timeout, and reads its
 // answer. An answer that is not a success is an *Error.
-func (c *Client) try(ctx context.Context, call Call, body []byte) (answer, error) {
+func (c *Client) try(ctx context.Context, call transport.Call, body []byte) (answer, error) {
 	if c.timeout > 0 {
 		var cancel context.CancelFunc
 
@@ -139,7 +125,7 @@ func (c *Client) try(ctx context.Context, call Call, body []byte) (answer, error
 	return answered, nil
 }
 
-func (c *Client) newRequest(ctx context.Context, call Call, body []byte) (*http.Request, error) {
+func (c *Client) newRequest(ctx context.Context, call transport.Call, body []byte) (*http.Request, error) {
 	address := call.BaseURL + call.Path
 	if len(call.Query) > 0 {
 		address += "?" + call.Query.Encode()
@@ -186,8 +172,8 @@ func encodeBody(body any) ([]byte, error) {
 // a call that may be retried, while retries are left, when it was refused
 // with 429 or 503 and a Retry-After of at most maxRetryAfter, or could not
 // be sent at all.
-func (c *Client) retryWait(call Call, retry int, err error) (time.Duration, bool) {
-	if err == nil || !call.IsRetryable || retry >= c.maxRetries {
+func retryWait(call transport.Call, retry int, err error) (time.Duration, bool) {
+	if err == nil || !call.IsRetryable || retry >= maxRetries {
 		return 0, false
 	}
 
